@@ -10,7 +10,6 @@ from .exceptions import NoDataError
 from . import fetch as _fetch
 from . import clean as _clean
 from . import splice as _splice
-from .search import resolve
 
 
 def get(

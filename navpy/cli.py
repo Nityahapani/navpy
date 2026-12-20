@@ -129,7 +129,7 @@ def cmd_cache(args):
 
 def cmd_manager(args):
     """Execute the manager subcommand."""
-    from .managers import list_managers, search_managers, get_manager
+    from .managers import list_managers, search_managers
     from .manager_engine import manager_scorecard, screen
     from .exceptions import NavpyError
 
@@ -161,7 +161,7 @@ def cmd_manager(args):
             print(f"\nError: {e}\n", file=sys.stderr)
             sys.exit(1)
         agg = sc.aggregate()
-        print(f"\n{'='*70}\n  MANAGER SCORECARD — {sc.manager.upper()}\n{'='*70}")
+        print(f"\n{'=' * 70}\n  MANAGER SCORECARD — {sc.manager.upper()}\n{'=' * 70}")
         if agg:
             print(f"  Tenures analysed : {agg['n_tenures']}")
             print(f"  Total managed    : {agg['total_years']} years")

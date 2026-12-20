@@ -5,6 +5,7 @@ Fund name / code search and resolution.
 from __future__ import annotations
 from typing import Optional, List, Tuple
 import difflib
+import re as _re
 from . import fetch as _fetch
 from .exceptions import SchemeNotFoundError, AmbiguousSchemeError
 from .models import SchemeInfo
@@ -14,8 +15,6 @@ def is_scheme_code(query: str) -> bool:
     """Return True if the query looks like a numeric AMFI scheme code."""
     return query.strip().isdigit()
 
-
-import re as _re
 
 _PLAN_WORDS = r"(?i)\b(direct|regular|plan|growth|idcw|dividend|payout|option)\b"
 

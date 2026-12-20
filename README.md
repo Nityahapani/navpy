@@ -2,6 +2,8 @@
 
 Fetch, analyse, and benchmark Indian mutual fund NAV data from AMFI.
 
+**Project site:** [navpy on GitHub Pages](https://nityahapani.github.io/navpy/)
+
 ## Install
 
 ```bash

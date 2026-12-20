@@ -23,7 +23,7 @@ every tenure carries its own confidence + source so users can audit it.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List
 import pandas as pd
 from pathlib import Path
 
