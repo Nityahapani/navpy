@@ -52,6 +52,20 @@ def test_search_managers_substring():
     assert "Rajeev Thakkar" in hits
 
 
+def test_manager_alias_search_and_resolution():
+    assert "Sankaran Naren" in managers.search_managers("S. Naren")
+    resolved = managers.get_manager("S. Naren")
+    assert resolved.name == "Sankaran Naren"
+
+
+def test_tenure_provenance_fields_are_loaded():
+    manager = managers.get_manager("Amit Ganatra")
+    tenure = manager.tenures[0]
+    assert tenure.attribution_scope == "shared"
+    assert tenure.source_url.startswith("https://")
+    assert tenure.start_precision == "day"
+
+
 def test_get_manager_tenures():
     m = managers.get_manager("Rajeev Thakkar")
     assert len(m.tenures) >= 1
@@ -135,6 +149,32 @@ def test_analyse_tenure_metrics(monkeypatch):
     assert tm.vol > 0
     assert tm.max_dd < 0
     assert -1 < tm.beta < 2
+    assert tm.nav_start == nav.index[0].date().isoformat()
+    assert tm.nav_end == nav.index[-1].date().isoformat()
+    assert tm.nav_observations == len(nav)
+    assert tm.years == round((nav.index[-1] - nav.index[0]).days / 365.25, 2)
+    assert tm.tenure_years == round(mgr_t.years(), 2)
+
+
+def test_analyse_tenure_uses_actual_nav_coverage(monkeypatch):
+    nav = _fake_nav(start="2018-01-01", n=800)
+    bench = _fake_nav(start="2018-01-01", n=800, drift=0.0003, vol=0.007, seed=2)
+    tenure = managers.get_manager("Rajeev Thakkar").tenures[0]
+    tenure.start = pd.Timestamp("2015-01-01")
+    tenure.end = nav.index[-1]
+    monkeypatch.setattr(manager_engine, "_nav_for_scheme", lambda code, start, end: nav)
+    monkeypatch.setattr(
+        manager_engine._benchmarks, "get_benchmark",
+        lambda alias, start=None, end=None: bench
+    )
+
+    metrics = manager_engine.analyse_tenure(tenure)
+    observed_years = round((nav.index[-1] - nav.index[0]).days / 365.25, 2)
+    assigned_years = round((tenure.end - tenure.start).days / 365.25, 2)
+    assert metrics.years == observed_years
+    assert metrics.tenure_years == assigned_years
+    assert metrics.years < metrics.tenure_years
+    assert metrics.nav_start == "2018-01-01"
 
 
 def test_manager_scorecard_aggregate(monkeypatch):

@@ -14,13 +14,13 @@ aesthetic · keep committing as work proceeds.
 - `rf.py` — RBI 91-day T-bill cut-off series (bundled CSV, 1993→Sep 2026), `rf_on`/`rf_series`/`source`. Replaces hardcoded 6.5%.
 - `benchmarks.py` — rewritten to AMFI index-fund NAV proxies (no yfinance); category-aware auto-selection; `benchmark_for_category`.
 - `managers.py` — curated, citable `manager→scheme→tenure` dataset (`data/managers.csv`) with confidence+source; resolver API.
-- `manager_engine.py` — per-tenure attribution (CAGR/vol/MDD/Calmar + alpha/beta/IR/up-down capture/hit-rate vs category benchmark) and aggregate `screen()`.
+- `manager_engine.py` — per-tenure attribution (CAGR/vol/MDD/Calmar + alpha/beta/IR/up-down capture/hit-rate vs category benchmark) and aggregate `screen()`. Weighting uses actual observed NAV years, separately reports assigned tenure dates and NAV dates/count, and matches RBI yields to return dates for alpha/beta.
 - `analytics.py` — default risk-free now date-appropriate RBI T-bill instead of 0.065.
 - `core.py` — validates requested plan against the actual scheme; fixed splice ambiguity; splice now switches at the Direct plan's real first NAV (not 2013).
 - `cli.py` — added `manager list/search/card/screen`; fixed bare-query dispatch.
 - 17 new tests (`tests/test_manager.py`); full suite green (126+17).
 
-**Pages:** static site is built in `site/index.html` and a GitHub Pages deploy workflow is committed. First deploy is waiting for the repo's Pages source to be set to **GitHub Actions** in Settings → Pages; the current token cannot change that repository setting. PyPI publishing is intentionally disabled per the project decision.
+**Pages:** interactive manager research app is in `site/`; its build script reads the canonical manager dataset and calls the same Python attribution engine as the CLI. The deployed app supports partial-name search, filters, manager scorecards, tenure provenance, observed NAV coverage, and aggregate comparison. Scorecard JSON is regenerated on deploy and weekly—there are no manager names or ranking values embedded in the UI. First public deploy still requires Settings → Pages → Source: **GitHub Actions**; the available token cannot change that repository setting. PyPI publishing is disabled per the project decision.
 
 **Remaining:** expand manager dataset; inception-aware periods; configurable clean threshold with audit log.
 

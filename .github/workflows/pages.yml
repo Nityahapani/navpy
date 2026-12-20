@@ -1,11 +1,21 @@
-name: Deploy GitHub Pages
+name: Build and deploy manager research
 
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
+      - "navpy/data/**"
+      - "navpy/manager_engine.py"
+      - "navpy/managers.py"
+      - "navpy/benchmarks.py"
+      - "navpy/rf.py"
+      - "navpy/fetch.py"
+      - "navpy/clean.py"
+      - "scripts/build_site.py"
       - ".github/workflows/pages.yml"
+  schedule:
+    - cron: "23 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -26,12 +36,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install navpy and runtime dependencies
+        run: python -m pip install .
+      - name: Calculate manager scorecards and build app data
+        run: python scripts/build_site.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload static site
+      - name: Upload manager research app
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: .site-build
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

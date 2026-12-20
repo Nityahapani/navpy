@@ -2,7 +2,7 @@
 
 Fetch, analyse, and benchmark Indian mutual fund NAV data from AMFI.
 
-**Project site:** [navpy on GitHub Pages](https://nityahapani.github.io/navpy/)
+**Manager research app:** [Search the curated manager universe and inspect attributed scorecards](https://nityahapani.github.io/navpy/). The interface is generated from the package dataset and NAV attribution engine; names and demo rankings are not hardcoded into the page. Scorecards are rebuilt by the scheduled GitHub Pages workflow.
 
 ## Install
 
@@ -107,8 +107,11 @@ ranked = navpy.screen(min_tenure_years=5, min_confidence="high",
 
 Each tenure is attributed against its **category benchmark** — built from the NAV
 of the index fund that tracks that category (a Total-Return proxy), so there is
-no Yahoo/Google dependency. Risk-free rate is the **RBI 91-day T-bill cut-off
-yield** (bundled in `navpy/data/rf_91dtbill.csv`, 1993→present):
+no Yahoo/Google dependency. CAGR weighting uses the span of **observed NAV history**,
+not the full assigned manager dates; scorecards expose both tenure dates and actual
+NAV coverage. Alpha/beta use RBI 91-day T-bill cut-off yields aligned to each matched
+return date. The bundled rate series is `navpy/data/rf_91dtbill.csv` (1993→latest
+bundled observation):
 
 ```python
 navpy.rf_on("2026-09-23")              # -> 0.0539  (decimal)

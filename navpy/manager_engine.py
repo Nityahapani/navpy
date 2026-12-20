@@ -72,8 +72,9 @@ def _aligned_returns(fund: pd.Series, bm: pd.Series):
     return joined.iloc[:, 0], joined.iloc[:, 1]
 
 
-def _alpha_beta(fund_ret: pd.Series, bm_ret: pd.Series, rf: float):
-    rf_d = rf / TRADING_DAYS
+def _alpha_beta(fund_ret: pd.Series, bm_ret: pd.Series, rf_daily: pd.Series):
+    """Annualized regression alpha and beta using date-aligned daily T-bill yields."""
+    rf_d = rf_daily.reindex(fund_ret.index).astype(float) / TRADING_DAYS
     ex_f = fund_ret - rf_d
     ex_b = bm_ret - rf_d
     if len(ex_f) < 30:
@@ -114,7 +115,11 @@ class TenureMetrics:
     category: str
     start: str
     end: str
-    years: float
+    years: float  # observed fund-NAV performance window, not the manager's assigned dates
+    tenure_years: float  # assigned manager-tenure window from the curated dataset
+    nav_start: Optional[str]
+    nav_end: Optional[str]
+    nav_observations: int
     cagr: float
     vol: float
     max_dd: float
@@ -136,6 +141,12 @@ def analyse_tenure(t: Tenure) -> TenureMetrics:
     vol = _volatility(nav)
     mdd = _max_drawdown(nav)
     calmar = (cagr / abs(mdd)) if mdd != 0 and not np.isnan(mdd) else float("nan")
+    observed_years = (
+        (nav.index[-1] - nav.index[0]).days / 365.25
+        if len(nav) >= 2 else 0.0
+    )
+    nav_start = nav.index[0].date().isoformat() if not nav.empty else None
+    nav_end = nav.index[-1].date().isoformat() if not nav.empty else None
 
     bench_alias = _benchmarks.benchmark_for_category(t.category)
     bench_cagr = float("nan")
@@ -149,8 +160,16 @@ def analyse_tenure(t: Tenure) -> TenureMetrics:
         if not bench.empty and len(bench) >= 2:
             f_ret, b_ret = _aligned_returns(nav, bench)
             if len(f_ret) >= 30:
-                rf_rate = _rf.rf_on(t.start)
-                alpha, beta = _alpha_beta(f_ret, b_ret, rf_rate)
+                # Match each fund/benchmark daily return to the latest RBI T-bill
+                # auction yield known on that date (never a future observation).
+                rf_observations = _rf.rf_series()
+                rf_daily = rf_observations.reindex(
+                    rf_observations.index.union(f_ret.index)
+                ).sort_index().ffill().reindex(f_ret.index)
+                if rf_daily.isna().any():
+                    first_rate = _rf.rf_on(f_ret.index[0])
+                    rf_daily = rf_daily.fillna(first_rate)
+                alpha, beta = _alpha_beta(f_ret, b_ret, rf_daily)
                 ir = _information_ratio(f_ret, b_ret)
                 up_cap, dn_cap = _updown_capture(f_ret, b_ret)
                 hit_rate = _hit_rate(f_ret, b_ret)
@@ -165,7 +184,11 @@ def analyse_tenure(t: Tenure) -> TenureMetrics:
         category=t.category,
         start=str(t.start.date()),
         end=str(t.end.date()),
-        years=round(t.years(), 2),
+        years=round(observed_years, 2),
+        tenure_years=round(t.years(), 2),
+        nav_start=nav_start,
+        nav_end=nav_end,
+        nav_observations=int(len(nav)),
         cagr=round(cagr * 100, 2) if not np.isnan(cagr) else float("nan"),
         vol=round(vol * 100, 2) if not np.isnan(vol) else float("nan"),
         max_dd=round(mdd * 100, 2) if not np.isnan(mdd) else float("nan"),
@@ -243,7 +266,7 @@ def screen(
 
     Parameters
     ----------
-    min_tenure_years : only count tenures at least this long.
+    min_tenure_years : minimum years of observed fund-NAV coverage for each tenure.
     min_confidence   : 'high' or 'medium' — drop tenures below this confidence.
     category         : optional category filter (substring match).
     sort_by          : aggregate column to sort by.

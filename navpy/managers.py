@@ -15,9 +15,15 @@ start, end   : tenure window (ISO date; 'present' = still managing)
 role         : e.g. 'Fund Manager', 'CIO / Fund Manager'
 confidence   : 'high' (cross-checked against AMC disclosure) or 'medium'
 source       : where the tenure was verified
+source_url   : primary evidence link; corroborating_url is optional
+*_precision  : 'day' or 'month', preserving date granularity in the source
+attribution_scope : 'solo', 'shared', or 'unknown'; shared rows warn users that
+                    whole-scheme returns cannot be isolated to one manager
+attribution_note  : role/co-manager caveat shown beside the source
+manager_aliases   : semicolon-separated alternate searchable names
 
-The dataset is intentionally small and transparent. Extend it by adding rows;
-every tenure carries its own confidence + source so users can audit it.
+The dataset is intentionally small and transparent, not an industry-wide
+census. Extend it only with source-backed rows; each mapping remains auditable.
 """
 
 from __future__ import annotations
@@ -61,6 +67,12 @@ class Tenure:
     role: str
     confidence: str
     source: str
+    start_precision: str = "day"
+    end_precision: str = "day"
+    attribution_scope: str = "unknown"
+    attribution_note: str = ""
+    source_url: str = ""
+    corroborating_url: str = ""
 
     @property
     def is_current(self) -> bool:
@@ -74,6 +86,7 @@ class Tenure:
 class Manager:
     name: str
     tenures: List[Tenure] = field(default_factory=list)
+    aliases: List[str] = field(default_factory=list)
 
     def __len__(self) -> int:
         return len(self.tenures)
@@ -90,7 +103,10 @@ def search_managers(query: str) -> List[str]:
     """Return manager names containing `query` (case-insensitive)."""
     df = _load()
     q = query.strip().lower()
-    matches = df[df["manager"].str.lower().str.contains(q, na=False)]
+    names = df["manager"].str.lower().str.contains(q, na=False)
+    aliases = df.get("manager_aliases", pd.Series("", index=df.index))
+    alias_matches = aliases.fillna("").astype(str).str.lower().str.contains(q, na=False)
+    matches = df[names | alias_matches]
     return sorted(matches["manager"].unique().tolist())
 
 
@@ -109,9 +125,18 @@ def get_manager(name: str) -> Manager:
     df = _load()
     q = name.strip().lower()
     rows = df[df["manager"].str.lower() == q]
+    if rows.empty and "manager_aliases" in df.columns:
+        alias_series = df["manager_aliases"].fillna("").astype(str)
+        exact_alias = alias_series.apply(
+            lambda value: q in [part.strip().lower() for part in value.split(";")]
+        )
+        rows = df[exact_alias]
     if rows.empty:
-        # try contains
-        rows = df[df["manager"].str.lower().str.contains(q, na=False)]
+        # Search canonical names, then aliases, for partial input.
+        name_match = df["manager"].str.lower().str.contains(q, na=False)
+        aliases = df.get("manager_aliases", pd.Series("", index=df.index))
+        alias_match = aliases.fillna("").astype(str).str.lower().str.contains(q, na=False)
+        rows = df[name_match | alias_match]
     if rows.empty:
         avail = ", ".join(sorted(df["manager"].unique().tolist())[:10])
         raise KeyError(f"No manager '{name}' in dataset. Available (sample): {avail}")
@@ -125,9 +150,19 @@ def get_manager(name: str) -> Manager:
             role=str(r.get("role", "")),
             confidence=str(r.get("confidence", "medium")),
             source=str(r.get("source", "")),
+            start_precision=str(r.get("start_precision", "day")),
+            end_precision=str(r.get("end_precision", "day")),
+            attribution_scope=str(r.get("attribution_scope", "unknown")),
+            attribution_note=str(r.get("attribution_note", "")),
+            source_url=str(r.get("source_url", "")),
+            corroborating_url=str(r.get("corroborating_url", "")),
         )
         for _, r in rows.iterrows()
     ]
     # sort by start date
     tenures.sort(key=lambda t: t.start)
-    return Manager(name=rows.iloc[0]["manager"], tenures=tenures)
+    alias_value = rows.iloc[0].get("manager_aliases", "")
+    aliases = [part.strip() for part in str(alias_value).split(";")
+               if part.strip() and part.strip().lower() != q]
+    return Manager(name=rows.iloc[0]["manager"], tenures=tenures,
+                   aliases=aliases)

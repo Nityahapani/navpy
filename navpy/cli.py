@@ -267,7 +267,7 @@ Examples:
     mgr_card.add_argument('name', help='Exact or substring manager name')
     mgr_screen = mgr_sub.add_parser('screen', help='Rank managers by attribution metrics')
     mgr_screen.add_argument('--min-years', type=float, default=0.0,
-                            help='Minimum tenure length in years (default: 0)')
+                            help='Minimum observed NAV coverage in years (default: 0)')
     mgr_screen.add_argument('--confidence', default='medium',
                             choices=['medium', 'high'],
                             help='Minimum tenure confidence (default: medium)')
