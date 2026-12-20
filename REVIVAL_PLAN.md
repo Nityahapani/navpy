@@ -20,7 +20,9 @@ aesthetic · keep committing as work proceeds.
 - `cli.py` — added `manager list/search/card/screen`; fixed bare-query dispatch.
 - 17 new tests (`tests/test_manager.py`); full suite green (126+17).
 
-**Remaining:** Pages docs site (Phase 5); expand manager dataset; inception-aware periods; configurable clean threshold with audit log.
+**Pages:** static site is built in `site/index.html` and a GitHub Pages deploy workflow is committed. First deploy is waiting for the repo's Pages source to be set to **GitHub Actions** in Settings → Pages; the current token cannot change that repository setting. PyPI publishing is intentionally disabled per the project decision.
+
+**Remaining:** expand manager dataset; inception-aware periods; configurable clean threshold with audit log.
 
 ---
 
