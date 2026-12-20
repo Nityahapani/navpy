@@ -13,6 +13,25 @@ from scipy import stats
 TRADING_DAYS = 252
 
 
+def _resolve_rf(rf: Optional[float]) -> float:
+    """
+    Resolve the annual risk-free rate. If the caller passes an explicit rate we
+    use it; otherwise we pull the date-appropriate RBI 91-day T-bill cut-off yield
+    (see navpy.rf) for *today* as a sensible, data-driven default. This replaces
+    the previously hardcoded 0.065 constant.
+    """
+    if rf is not None:
+        return float(rf)
+    try:
+        from . import rf as _rf
+        rate = _rf.rf_on(pd.Timestamp.today())
+        if rate is not None:
+            return float(rate)
+    except Exception:
+        pass
+    return 0.065  # last-resort fallback
+
+
 def _daily_ret(s: pd.Series) -> pd.Series:
     return s.pct_change().dropna()
 
@@ -48,7 +67,7 @@ def rolling_alpha(
     nav: pd.Series,
     benchmark: pd.Series,
     window: int = 252,
-    rf: float = 0.065,
+    rf: Optional[float] = None,
 ) -> pd.Series:
     """Rolling Jensen's alpha (annualised) over a sliding window."""
     fund_ret = _daily_ret(nav)
@@ -56,7 +75,7 @@ def rolling_alpha(
     aligned = pd.concat([fund_ret, bm_ret], axis=1).dropna()
     aligned.columns = ["fund", "bm"]
 
-    rf_daily = rf / TRADING_DAYS
+    rf_daily = _resolve_rf(rf) / TRADING_DAYS
     ex_fund = aligned["fund"] - rf_daily
     ex_bm = aligned["bm"] - rf_daily
 
@@ -104,11 +123,11 @@ def rolling_beta(
 def rolling_sharpe(
     nav: pd.Series,
     window: int = 252,
-    rf: float = 0.065,
+    rf: Optional[float] = None,
 ) -> pd.Series:
     """Rolling Sharpe ratio over a sliding window."""
     dr = _daily_ret(nav)
-    rf_daily = rf / TRADING_DAYS
+    rf_daily = _resolve_rf(rf) / TRADING_DAYS
     excess = dr - rf_daily
     roll_mean = excess.rolling(window).mean() * TRADING_DAYS
     roll_std = dr.rolling(window).std() * np.sqrt(TRADING_DAYS)
@@ -119,10 +138,11 @@ def rolling_sharpe(
 def rolling_sortino(
     nav: pd.Series,
     window: int = 252,
-    rf: float = 0.065,
+    rf: Optional[float] = None,
 ) -> pd.Series:
     """Rolling Sortino ratio over a sliding window."""
     dr = _daily_ret(nav)
+    rf_ann = _resolve_rf(rf)
 
     sortinos: List[float] = []
     dates = []
@@ -133,7 +153,7 @@ def rolling_sortino(
         if downside == 0 or np.isnan(downside):
             sortinos.append(np.nan)
         else:
-            sortinos.append((ann_ret - rf) / downside)
+            sortinos.append((ann_ret - rf_ann) / downside)
         dates.append(dr.index[i])
 
     return pd.Series(sortinos, index=dates, name=f"rolling_sortino_{window}d")
@@ -161,7 +181,7 @@ def rolling_volatility(
 def alpha_beta(
     nav: pd.Series,
     benchmark: pd.Series,
-    rf: float = 0.065,
+    rf: Optional[float] = None,
 ) -> Dict[str, float]:
     """Jensen's alpha and beta via full-period OLS regression."""
     fund_ret = _daily_ret(nav)
@@ -173,7 +193,7 @@ def alpha_beta(
         return {"alpha": np.nan, "beta": np.nan, "r_squared": np.nan,
                 "p_value": np.nan, "std_error": np.nan}
 
-    rf_daily = rf / TRADING_DAYS
+    rf_daily = _resolve_rf(rf) / TRADING_DAYS
     ex_fund = aligned["fund"] - rf_daily
     ex_bm = aligned["bm"] - rf_daily
 
@@ -434,7 +454,7 @@ def regime_returns(
 def full_analytics(
     nav: pd.Series,
     benchmark: Optional[pd.Series] = None,
-    rf: float = 0.065,
+    rf: Optional[float] = None,
     rolling_windows: Optional[List[int]] = None,
 ) -> dict:
     """
@@ -444,7 +464,8 @@ def full_analytics(
     ----------
     nav             : pd.Series  date-indexed NAV
     benchmark       : pd.Series, optional
-    rf              : float      annual risk-free rate
+    rf              : float, optional  annual risk-free rate (defaults to the
+                      date-appropriate RBI 91-day T-bill cut-off yield)
     rolling_windows : list of int  default [63, 126, 252]
     """
     if rolling_windows is None:

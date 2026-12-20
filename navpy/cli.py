@@ -127,6 +127,82 @@ def cmd_cache(args):
             print(f"\nNo cache entry found for '{args.code}'.\n")
 
 
+def cmd_manager(args):
+    """Execute the manager subcommand."""
+    from .managers import list_managers, search_managers, get_manager
+    from .manager_engine import manager_scorecard, screen
+    from .exceptions import NavpyError
+
+    if args.manager_cmd == "list":
+        names = list_managers()
+        print(f"\nFund managers in dataset ({len(names)}):")
+        print("─" * 60)
+        for n in names:
+            print(f"  • {n}")
+        print("─" * 60 + "\n")
+        return
+
+    if args.manager_cmd == "search":
+        names = search_managers(args.query)
+        if not names:
+            print(f"\nNo manager matching '{args.query}'.\n")
+            return
+        print(f"\nManagers matching '{args.query}':")
+        print("─" * 60)
+        for n in names:
+            print(f"  • {n}")
+        print("─" * 60 + "\n")
+        return
+
+    if args.manager_cmd == "card":
+        try:
+            sc = manager_scorecard(args.name)
+        except (KeyError, NavpyError) as e:
+            print(f"\nError: {e}\n", file=sys.stderr)
+            sys.exit(1)
+        agg = sc.aggregate()
+        print(f"\n{'='*70}\n  MANAGER SCORECARD — {sc.manager.upper()}\n{'='*70}")
+        if agg:
+            print(f"  Tenures analysed : {agg['n_tenures']}")
+            print(f"  Total managed    : {agg['total_years']} years")
+            print(f"  Weighted CAGR    : {agg['weighted_cagr_pct']}%")
+            print(f"  Avg alpha        : {agg['avg_alpha_pct']}%")
+            print(f"  Consistency      : {agg['consistency_pct']}% of tenures beat benchmark")
+            print(f"  Avg hit-rate     : {agg['avg_hit_rate_pct']}%")
+            print(f"  Best tenure      : {agg['best_tenure']}")
+            print(f"  Worst tenure     : {agg['worst_tenure']}")
+        print(f"\n  {'SCHEME':<34}{'YRS':>5}{'CAGR%':>8}{'ALPHA%':>8}{'BETA':>7}{'HIT%':>7}")
+        print("  " + "─" * 69)
+        for t in sc.tenures:
+            nm = t.scheme_name[:33]
+            print(f"  {nm:<34}{t.years:>5}{t.cagr:>8}{t.alpha:>8}{t.beta:>7}{t.hit_rate:>7}")
+        print()
+        return
+
+    if args.manager_cmd == "screen":
+        try:
+            df = screen(
+                min_tenure_years=args.min_years,
+                min_confidence=args.confidence,
+                category=args.category,
+                sort_by=args.sort_by,
+            )
+        except NavpyError as e:
+            print(f"\nError: {e}\n", file=sys.stderr)
+            sys.exit(1)
+        if df.empty:
+            print("\nNo managers match the screen.\n")
+            return
+        print(f"\nMANAGER SCREEN — ranked by {args.sort_by}\n" + "─" * 78)
+        cols = ["manager", "n_tenures", "total_years", "weighted_cagr_pct",
+                "avg_alpha_pct", "consistency_pct", "avg_hit_rate_pct"]
+        print(df[cols].to_string(index=False))
+        print()
+        return
+
+    print("Usage: navpy manager {list|search|card|screen} ...")
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog='navpy',
@@ -181,24 +257,53 @@ Examples:
     inv_p = cache_sub.add_parser('invalidate', help='Delete cache for one scheme')
     inv_p.add_argument('code', help='AMFI scheme code to invalidate')
 
+    # ── manager ───────────────────────────────────────────────────────────
+    mgr_p = sub.add_parser('manager', help='Fund-manager screener & attribution')
+    mgr_sub = mgr_p.add_subparsers(dest='manager_cmd')
+    mgr_sub.add_parser('list', help='List all managers in the dataset')
+    mgr_search = mgr_sub.add_parser('search', help='Search managers by name')
+    mgr_search.add_argument('query', help='Name fragment to match')
+    mgr_card = mgr_sub.add_parser('card', help='Full attribution scorecard for a manager')
+    mgr_card.add_argument('name', help='Exact or substring manager name')
+    mgr_screen = mgr_sub.add_parser('screen', help='Rank managers by attribution metrics')
+    mgr_screen.add_argument('--min-years', type=float, default=0.0,
+                            help='Minimum tenure length in years (default: 0)')
+    mgr_screen.add_argument('--confidence', default='medium',
+                            choices=['medium', 'high'],
+                            help='Minimum tenure confidence (default: medium)')
+    mgr_screen.add_argument('--category', default=None,
+                            help='Filter by category substring')
+    mgr_screen.add_argument('--sort-by', default='weighted_cagr_pct',
+                            choices=['weighted_cagr_pct', 'avg_alpha_pct',
+                                     'consistency_pct', 'avg_hit_rate_pct',
+                                     'total_years'],
+                            help='Column to rank by (default: weighted_cagr_pct)')
+
     # ── Handle bare query (no subcommand) ─────────────────────────────────
-    # Allow: navpy "Fund Name" --start 3y   (without 'get' keyword)
-    args, remaining = parser.parse_known_args()
+    # Allow: navpy "Fund Name" --start 3y   (without the 'get' keyword).
+    # argparse subparsers otherwise reject the fund name as an invalid subcommand,
+    # so detect it up front and prepend 'get'.
+    KNOWN_CMDS = {"get", "search", "cache", "manager"}
+    argv = sys.argv[1:]
+    if argv and argv[0] not in KNOWN_CMDS and not argv[0].startswith("-"):
+        sys.argv.insert(1, "get")
 
-    if args.command is None:
-        # Re-parse treating first positional as a 'get' command
-        sys.argv.insert(1, 'get')
-        args = parser.parse_args()
+    args = parser.parse_args()
 
-    if args.command == 'get' or args.command is None:
+    if args.command == "get":
         cmd_get(args)
-    elif args.command == 'search':
+    elif args.command == "search":
         cmd_search(args)
-    elif args.command == 'cache':
+    elif args.command == "cache":
         if not args.cache_cmd:
             cache_p.print_help()
         else:
             cmd_cache(args)
+    elif args.command == "manager":
+        if not args.manager_cmd:
+            mgr_p.print_help()
+        else:
+            cmd_manager(args)
     else:
         parser.print_help()
 

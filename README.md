@@ -76,6 +76,57 @@ for r in results:
     print(r.scheme_code, r.scheme_name)
 ```
 
+---
+
+## Manager screener
+
+navpy attributes performance to the **fund manager**, not just the scheme. AMFI
+does not publish who managed which scheme and when, so navpy ships a curated,
+citable dataset (`navpy/data/managers.csv`) of `manager → scheme → tenure`, with
+a `confidence` and `source` on every row. All *performance* numbers, however, are
+computed straight from AMFI NAV history — no estimation.
+
+```python
+import navpy
+
+# List / search the manager universe
+navpy.list_managers()
+navpy.search_managers("thakkar")        # -> ['Rajeev Thakkar']
+
+# Full attribution scorecard for one manager
+sc = navpy.manager_scorecard("Rajeev Thakkar")
+agg = sc.aggregate()                    # weighted CAGR, avg alpha, hit-rate, ...
+print(agg)
+
+# Rank managers (tenure-weighted, alpha-aware)
+ranked = navpy.screen(min_tenure_years=5, min_confidence="high",
+                      sort_by="weighted_cagr_pct")
+```
+
+Each tenure is attributed against its **category benchmark** — built from the NAV
+of the index fund that tracks that category (a Total-Return proxy), so there is
+no Yahoo/Google dependency. Risk-free rate is the **RBI 91-day T-bill cut-off
+yield** (bundled in `navpy/data/rf_91dtbill.csv`, 1993→present):
+
+```python
+navpy.rf_on("2026-09-23")              # -> 0.0539  (decimal)
+navpy.rf_source()                      # provenance of the series
+```
+
+CLI:
+
+```bash
+navpy manager list
+navpy manager search thakkar
+navpy manager card "Rajeev Thakkar"
+navpy manager screen --min-years 5 --confidence high
+```
+
+> **Honesty note:** for tenures that begin before an index-fund proxy's
+> inception, category-benchmark metrics (alpha/beta) are reported as `NaN` rather
+> than faked. Extend the universe by adding rows to `managers.csv` — every tenure
+> carries its own `confidence` + `source` so results stay auditable.
+
 ### Date shorthands
 
 | Input            | Meaning                      |
@@ -92,7 +143,7 @@ for r in results:
 
 | Plan        | Behaviour                                                     |
 |-------------|---------------------------------------------------------------|
-| `"splice"`  | Regular plan pre-Jan 2013, Direct plan from Jan 2013 onward   |
+| `"splice"`  | Regular plan before the Direct plan's first NAV, then Direct — scaled to avoid a jump   |
 | `"direct"`  | Direct plan only                                              |
 | `"regular"` | Regular plan only                                             |
 

@@ -16,7 +16,7 @@ import pandas as pd
 import numpy as np
 
 from .models import NAVResult
-from .benchmarks import get_benchmark, resolve_benchmark
+from .benchmarks import get_benchmark, resolve_benchmark, BENCHMARKS
 from .analytics import (
     alpha_beta, information_ratio, updown_capture,
     rolling_returns, rolling_alpha,
@@ -247,7 +247,9 @@ def compare(
     for bm_id in benchmarks:
         try:
             bm = get_benchmark(bm_id, start=str(start_ts.date()), end=str(end_ts.date()))
-            bm_series[resolve_benchmark(bm_id)["name"]] = bm
+            alias = resolve_benchmark(bm_id)
+            label = BENCHMARKS[alias]["name"]
+            bm_series[label] = bm
         except Exception as e:
             failed.append(f"{bm_id}: {e}")
 

@@ -865,8 +865,8 @@ class TestBenchmarks:
         df = list_benchmarks()
         assert isinstance(df, pd.DataFrame)
         assert "alias" in df.columns
-        assert "ticker" in df.columns
-        assert len(df) > 10
+        assert "scheme_codes" in df.columns
+        assert len(df) > 5
 
     def test_list_benchmarks_category_filter(self):
         from navpy.benchmarks import list_benchmarks
@@ -876,24 +876,23 @@ class TestBenchmarks:
 
     def test_resolve_direct_alias(self):
         from navpy.benchmarks import resolve_benchmark
-        meta = resolve_benchmark("nifty50")
-        assert meta["name"] == "Nifty 50"
-        assert meta["ticker"] == "^NSEI"
+        alias = resolve_benchmark("nifty50")
+        assert alias == "nifty50"
 
     def test_resolve_shorthand_alias(self):
         from navpy.benchmarks import resolve_benchmark
-        meta = resolve_benchmark("nifty")
-        assert meta["alias"] == "nifty50"
+        alias = resolve_benchmark("nifty")
+        assert alias == "nifty50"
 
-    def test_resolve_by_ticker(self):
+    def test_resolve_by_alias(self):
         from navpy.benchmarks import resolve_benchmark
-        meta = resolve_benchmark("^BSESN")
-        assert meta["alias"] == "sensex"
+        alias = resolve_benchmark("sensex")
+        assert alias == "sensex"
 
     def test_resolve_by_partial_name(self):
         from navpy.benchmarks import resolve_benchmark
-        meta = resolve_benchmark("Nifty Bank")
-        assert meta["alias"] == "nifty_bank"
+        alias = resolve_benchmark("Nifty Bank")
+        assert alias == "nifty_bank"
 
     def test_resolve_unknown_raises(self):
         from navpy.benchmarks import resolve_benchmark
@@ -903,7 +902,7 @@ class TestBenchmarks:
     def test_all_benchmarks_have_required_keys(self):
         from navpy.benchmarks import BENCHMARKS
         for alias, meta in BENCHMARKS.items():
-            for key in ("name", "ticker", "description", "asset_class", "category"):
+            for key in ("name", "scheme_codes", "category", "source"):
                 assert key in meta, f"Missing key '{key}' in benchmark '{alias}'"
 
     def test_all_aliases_in_alias_map_point_to_valid_keys(self):

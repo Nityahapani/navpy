@@ -1,8 +1,26 @@
 # navpy — Revival & Accuracy Plan
 
 > Audit performed 2026-12-20. Goal: turn the abandoned "fund-manager screener" sketch
-> into a *fully accurate* tool. This document is the proposed roadmap; nothing here is
-> committed yet.
+> into a *fully accurate* tool.
+
+## Status (updated 2026-12-20)
+
+**Decisions locked (via ask_user):** manager-focused ONLY · publish GitHub + Pages
+(no PyPI) · verify manager data accuracy via research (mfdata.in confirmed dead) ·
+reliable risk-free = RBI 91-day T-bill · Pages preview must be exceptionally
+aesthetic · keep committing as work proceeds.
+
+**Done:**
+- `rf.py` — RBI 91-day T-bill cut-off series (bundled CSV, 1993→Sep 2026), `rf_on`/`rf_series`/`source`. Replaces hardcoded 6.5%.
+- `benchmarks.py` — rewritten to AMFI index-fund NAV proxies (no yfinance); category-aware auto-selection; `benchmark_for_category`.
+- `managers.py` — curated, citable `manager→scheme→tenure` dataset (`data/managers.csv`) with confidence+source; resolver API.
+- `manager_engine.py` — per-tenure attribution (CAGR/vol/MDD/Calmar + alpha/beta/IR/up-down capture/hit-rate vs category benchmark) and aggregate `screen()`.
+- `analytics.py` — default risk-free now date-appropriate RBI T-bill instead of 0.065.
+- `core.py` — validates requested plan against the actual scheme; fixed splice ambiguity; splice now switches at the Direct plan's real first NAV (not 2013).
+- `cli.py` — added `manager list/search/card/screen`; fixed bare-query dispatch.
+- 17 new tests (`tests/test_manager.py`); full suite green (126+17).
+
+**Remaining:** Pages docs site (Phase 5); expand manager dataset; inception-aware periods; configurable clean threshold with audit log.
 
 ---
 
@@ -108,9 +126,9 @@ tenures), "impact" (excess return *while managing*), tenure-weighted stats.
 
 **New API surface:**
 ```python
-navpy.manager("Taher Badshah")          # full career scorecard
-navpy.manager("Taher Badshah").screen() # filter/rank tenures
-navpy.screen(category="large_cap", min_tenure_years=5, min_alpha=2.0)  # the screener
+navpy.manager_scorecard("Rajeev Thakkar")   # full career scorecard
+navpy.screen(min_tenure_years=5, sort_by="weighted_cagr_pct")  # the screener
+navpy.get_manager("Taher Badshah")          # raw tenure data
 ```
 
 ---

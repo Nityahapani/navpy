@@ -1,202 +1,93 @@
 """
 Benchmark data for Indian mutual fund performance comparison.
+
+IMPORTANT ACCURACY NOTE
+----------------------
+The previous version pulled benchmark *indices* from Yahoo Finance (yfinance).
+That is unreliable from servers (Yahoo rate-limits aggressively) and many Indian
+index tickers simply do not exist on Yahoo. To make comparisons reproducible and
+fully AMFI-sourced, benchmarks here are **Total-Return proxies built from the NAV
+of low-cost index funds that track each index** (fetched from the same mfapi.in
+feed as the fund NAVs). An index fund's NAV already embeds dividends/reinvestment
+(i.e. it is a TRI proxy) and carries only a small, well-understood tracking-error
+and expense-ratio drag.
+
+Each benchmark alias maps to one or more *direct-growth index fund* scheme codes.
+Where several exist they are averaged to reduce single-fund tracking-error noise.
 """
 
 from __future__ import annotations
-from typing import Optional, Dict
+
+from typing import Optional, Dict, List
 import pandas as pd
 
-BENCHMARKS: Dict[str, dict] = {
-    "nifty50": {
-        "name": "Nifty 50",
-        "ticker": "^NSEI",
-        "description": "NSE large-cap index of 50 stocks — primary Indian equity benchmark",
-        "asset_class": "equity",
-        "category": "broad_market",
-    },
-    "sensex": {
-        "name": "BSE Sensex",
-        "ticker": "^BSESN",
-        "description": "BSE flagship index of 30 large-cap stocks",
-        "asset_class": "equity",
-        "category": "broad_market",
-    },
-    "nifty500": {
-        "name": "Nifty 500",
-        "ticker": "^CRSLDX",
-        "description": "Top 500 companies by market cap — broadest NSE index",
-        "asset_class": "equity",
-        "category": "broad_market",
-    },
-    "nifty100": {
-        "name": "Nifty 100",
-        "ticker": "^CNX100",
-        "description": "Top 100 companies by market cap on NSE",
-        "asset_class": "equity",
-        "category": "large_cap",
-    },
-    "nifty_largecap50": {
-        "name": "Nifty Largecat 250",
-        "ticker": "^NSEI",
-        "description": "NSE large-cap proxy (Nifty 50 used as standard large-cap benchmark)",
-        "asset_class": "equity",
-        "category": "large_cap",
-    },
-    "nifty_midcap50": {
-        "name": "Nifty Midcap 50",
-        "ticker": "^NSEMDCP50",
-        "description": "NSE mid-cap index of 50 stocks",
-        "asset_class": "equity",
-        "category": "mid_cap",
-    },
-    "nifty_midcap100": {
-        "name": "Nifty Midcap 100",
-        "ticker": "NIFTYMIDCAP100.NS",
-        "description": "NSE mid-cap index of 100 stocks",
-        "asset_class": "equity",
-        "category": "mid_cap",
-    },
-    "nifty_midcap150": {
-        "name": "Nifty Midcap 150",
-        "ticker": "^NSEMDCP150",
-        "description": "Broader NSE mid-cap benchmark",
-        "asset_class": "equity",
-        "category": "mid_cap",
-    },
-    "nifty_smallcap50": {
-        "name": "Nifty Smallcap 50",
-        "ticker": "^CNXSC",
-        "description": "NSE small-cap index of 50 stocks",
-        "asset_class": "equity",
-        "category": "small_cap",
-    },
-    "nifty_smallcap100": {
-        "name": "Nifty Smallcap 100",
-        "ticker": "NIFTYSMLCAP100.NS",
-        "description": "NSE small-cap index of 100 stocks",
-        "asset_class": "equity",
-        "category": "small_cap",
-    },
-    "nifty_smallcap250": {
-        "name": "Nifty Smallcap 250",
-        "ticker": "NIFTYSMLCAP250.NS",
-        "description": "Broadest NSE small-cap benchmark",
-        "asset_class": "equity",
-        "category": "small_cap",
-    },
-    "nifty_largemidcap250": {
-        "name": "Nifty LargeMidcap 250",
-        "ticker": "NIFTYLARGEMID250.NS",
-        "description": "Combined large + mid cap",
-        "asset_class": "equity",
-        "category": "large_mid_cap",
-    },
-    "nifty_multicap50_25_25": {
-        "name": "Nifty Multicap 50:25:25",
-        "ticker": "NIFTYMCAP50_25_25.NS",
-        "description": "Equal-weight large/mid/small",
-        "asset_class": "equity",
-        "category": "multi_cap",
-    },
-    "nifty_bank": {
-        "name": "Nifty Bank",
-        "ticker": "^NSEBANK",
-        "description": "NSE banking sector index",
-        "asset_class": "equity",
-        "category": "sectoral",
-    },
-    "nifty_it": {
-        "name": "Nifty IT",
-        "ticker": "^CNXIT",
-        "description": "NSE information technology sector index",
-        "asset_class": "equity",
-        "category": "sectoral",
-    },
-    "nifty_fmcg": {
-        "name": "Nifty FMCG",
-        "ticker": "NIFTYFMCG.NS",
-        "description": "NSE fast-moving consumer goods sector index",
-        "asset_class": "equity",
-        "category": "sectoral",
-    },
-    "nifty_pharma": {
-        "name": "Nifty Pharma",
-        "ticker": "NIFTYPHARMA.NS",
-        "description": "NSE pharmaceutical sector index",
-        "asset_class": "equity",
-        "category": "sectoral",
-    },
-    "nifty_infra": {
-        "name": "Nifty Infrastructure",
-        "ticker": "NIFTYINFRA.NS",
-        "description": "NSE infrastructure sector index",
-        "asset_class": "equity",
-        "category": "sectoral",
-    },
-    "nifty_hybrid_composite": {
-        "name": "Nifty 50 Hybrid Composite Debt 65:35",
-        "ticker": "^NSEI",
-        "description": "65% Nifty 50 + 35% CRISIL Composite Bond (proxy: Nifty 50)",
-        "asset_class": "hybrid",
-        "category": "hybrid",
-    },
-    "sp500": {
-        "name": "S&P 500",
-        "ticker": "^GSPC",
-        "description": "US large-cap benchmark — for global context",
-        "asset_class": "equity",
-        "category": "international",
-    },
-    "msci_em": {
-        "name": "MSCI Emerging Markets (USD)",
-        "ticker": "EEM",
-        "description": "iShares MSCI EM ETF — emerging market comparison",
-        "asset_class": "equity",
-        "category": "international",
-    },
+from . import fetch as _fetch
+from . import clean as _clean
+
+# alias -> list of direct-growth index-fund scheme codes (primary first)
+INDEX_FUNDS: Dict[str, List[int]] = {
+    "nifty50": [119063, 120716, 118347],            # HDFC / UTI / IDBI Nifty 50 Index
+    "sensex": [141841],                              # ICICI Pru BSE Sensex Index
+    "nifty100": [147666],                            # Axis Nifty 100 Index
+    "nifty500": [147625],                            # Motilal Oswal Nifty 500 Index
+    "nifty_next50": [149288, 148945, 118348],        # HDFC / SBI / IDBI Nifty Next 50
+    "nifty_midcap150": [147622],                     # Motilal Oswal Nifty Midcap 150
+    "nifty_smallcap250": [147623],                   # Motilal Oswal Nifty Smallcap 250
+    "nifty_largemidcap250": [149343],                # Edelweiss NIFTY LargeMidcap 250
+    "nifty_bank": [147620],                          # Motilal Oswal Nifty Bank
+    "nifty_pharma": [150930],                        # ICICI Pru Nifty Pharma
 }
 
+# category mapping for each alias
+_CATEGORY = {
+    "nifty50": "broad_market",
+    "sensex": "broad_market",
+    "nifty100": "large_cap",
+    "nifty500": "broad_market",
+    "nifty_next50": "large_mid_cap",
+    "nifty_midcap150": "mid_cap",
+    "nifty_smallcap250": "small_cap",
+    "nifty_largemidcap250": "large_mid_cap",
+    "nifty_bank": "sectoral",
+    "nifty_pharma": "sectoral",
+}
+
+
+def _cat(alias: str) -> str:
+    return _CATEGORY.get(alias, "other")
+
+
+# Human-readable metadata (kept for list_benchmarks / backwards compatibility)
+BENCHMARKS: Dict[str, dict] = {
+    alias: {
+        "name": alias.replace("_", " ").title(),
+        "scheme_codes": codes,
+        "category": _cat(alias),
+        "source": "AMFI index-fund NAV (TRI proxy)",
+    }
+    for alias, codes in INDEX_FUNDS.items()
+}
+
+
 _ALIAS_MAP: Dict[str, str] = {
-    "nifty": "nifty50",
-    "nifty 50": "nifty50",
-    "bse": "sensex",
-    "bse sensex": "sensex",
-    "midcap": "nifty_midcap150",
-    "midcap150": "nifty_midcap150",
-    "midcap50": "nifty_midcap50",
-    "smallcap": "nifty_smallcap100",
-    "smallcap100": "nifty_smallcap100",
-    "bank": "nifty_bank",
-    "it": "nifty_it",
-    "fmcg": "nifty_fmcg",
-    "pharma": "nifty_pharma",
-    "sp500": "sp500",
-    "s&p500": "sp500",
-    "s&p 500": "sp500",
-    "em": "msci_em",
-    "msci em": "msci_em",
+    "nifty": "nifty50", "nifty 50": "nifty50", "bse": "sensex",
+    "sensex": "sensex", "midcap": "nifty_midcap150", "midcap150": "nifty_midcap150",
+    "smallcap": "nifty_smallcap250", "smallcap250": "nifty_smallcap250",
+    "largecap": "nifty100", "nifty100": "nifty100", "nifty500": "nifty500",
+    "next50": "nifty_next50", "bank": "nifty_bank", "pharma": "nifty_pharma",
 }
 
 
 def list_benchmarks(category: Optional[str] = None) -> pd.DataFrame:
-    """
-    Return a DataFrame of all available benchmarks.
-
-    Parameters
-    ----------
-    category : str, optional
-        Filter by category. Options: broad_market, large_cap, mid_cap,
-        small_cap, large_mid_cap, multi_cap, sectoral, hybrid, international
-    """
+    """Return a DataFrame of all available benchmark proxies."""
     rows = []
     for alias, meta in BENCHMARKS.items():
         rows.append({
             "alias": alias,
             "name": meta["name"],
-            "ticker": meta["ticker"],
-            "asset_class": meta["asset_class"],
+            "scheme_codes": ",".join(str(c) for c in meta["scheme_codes"]),
             "category": meta["category"],
-            "description": meta["description"],
+            "source": meta["source"],
         })
     df = pd.DataFrame(rows)
     if category:
@@ -204,39 +95,38 @@ def list_benchmarks(category: Optional[str] = None) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-def resolve_benchmark(identifier: str) -> dict:
-    """
-    Resolve a benchmark identifier to its metadata dict.
+def resolve_benchmark(identifier: str) -> str:
+    """Resolve an alias/shorthand/partial-name to a key in INDEX_FUNDS.
 
-    Accepts: alias key, shorthand, Yahoo Finance ticker, or full name.
-
-    Raises
-    ------
-    ValueError if no match is found
+    Raises ValueError if nothing matches.
     """
     key = identifier.strip().lower()
-
-    if key in BENCHMARKS:
-        return {"alias": key, **BENCHMARKS[key]}
-
+    if key in INDEX_FUNDS:
+        return key
     if key in _ALIAS_MAP:
-        resolved = _ALIAS_MAP[key]
-        return {"alias": resolved, **BENCHMARKS[resolved]}
-
+        return _ALIAS_MAP[key]
+    if key in BENCHMARKS:
+        return key
+    # partial match against alias or human-readable name
     for alias, meta in BENCHMARKS.items():
-        if meta["ticker"].lower() == key:
-            return {"alias": alias, **meta}
-
-    for alias, meta in BENCHMARKS.items():
-        if key in meta["name"].lower():
-            return {"alias": alias, **meta}
-
-    available = ", ".join(sorted(BENCHMARKS.keys()))
+        name = meta["name"].lower()
+        if key in alias or key in name:
+            return alias
+    available = ", ".join(sorted(INDEX_FUNDS.keys()))
     raise ValueError(
-        f"Unknown benchmark '{identifier}'. "
-        f"Available aliases:\n  {available}\n"
-        "Use navpy.list_benchmarks() for a full table."
+        f"Unknown benchmark '{identifier}'. Available aliases:\n  {available}"
     )
+
+
+def _fetch_index_nav(code: int, start: Optional[str], end: Optional[str]) -> pd.Series:
+    payload = _fetch.fetch_scheme(str(code))
+    df = _clean.raw_to_dataframe(payload.get("data", []))
+    df = _clean.clean_nav(df)
+    if start is not None:
+        df = df[df["date"] >= pd.Timestamp(start)]
+    if end is not None:
+        df = df[df["date"] <= pd.Timestamp(end)]
+    return df.set_index("date")["nav"].rename(str(code))
 
 
 def get_benchmark(
@@ -246,61 +136,48 @@ def get_benchmark(
     force_refresh: bool = False,
 ) -> pd.Series:
     """
-    Fetch benchmark index data as a date-indexed pandas Series.
+    Fetch a benchmark series as a date-indexed pd.Series (decimal NAV levels).
 
-    Parameters
-    ----------
-    identifier    : str  alias, shorthand, ticker, or name
-    start         : str  date string or shorthand ('3y', 'ytd', etc.)
-    end           : str  date string or shorthand (default: today)
-    force_refresh : bool bypass yfinance cache
-
-    Returns
-    -------
-    pd.Series  date-indexed, name = benchmark name
+    The benchmark is the (averaged) NAV of the index fund(s) tracking the index,
+    which is a Total-Return proxy. `identifier` may be an alias
+    (e.g. 'nifty50', 'nifty_midcap150') or a raw AMFI scheme code.
     """
-    try:
-        import yfinance as yf
-    except ImportError:
-        raise ImportError(
-            "yfinance is required for benchmark data. "
-            "Install it with: pip install yfinance"
-        )
+    # Allow a raw scheme code to be used directly as a TRI proxy.
+    if str(identifier).strip().isdigit():
+        return _fetch_index_nav(int(identifier), start, end)
 
-    from .clean import parse_dates
-    meta = resolve_benchmark(identifier)
-    ticker = meta["ticker"]
+    alias = resolve_benchmark(identifier)
+    codes = INDEX_FUNDS[alias]
+    series_list = [_fetch_index_nav(c, start, end) for c in codes]
+    # Align on common dates and average to suppress single-fund noise.
+    aligned = pd.concat(series_list, axis=1).dropna()
+    out = aligned.mean(axis=1)
+    out.name = BENCHMARKS[alias]["name"]
+    return out
 
-    start_ts, end_ts = parse_dates(start, end)
 
-    yf_start = start_ts.strftime("%Y-%m-%d") if start_ts else "2000-01-01"
-    yf_end = (end_ts + pd.Timedelta(days=1)).strftime("%Y-%m-%d") if end_ts else None
+# ── Category-aware benchmark selection ────────────────────────────────────────
 
-    try:
-        raw = yf.download(
-            ticker,
-            start=yf_start,
-            end=yf_end,
-            progress=False,
-            auto_adjust=True,
-        )
-    except Exception as e:
-        raise ValueError(f"Could not fetch benchmark '{identifier}' ({ticker}): {e}")
-
-    if raw is None or raw.empty:
-        raise ValueError(
-            f"No data returned for benchmark '{identifier}' ({ticker}). "
-            "The ticker may be unavailable on Yahoo Finance."
-        )
-
-    if isinstance(raw.columns, pd.MultiIndex):
-        close = raw["Close"].iloc[:, 0]
-    elif "Close" in raw.columns:
-        close = raw["Close"]
-    else:
-        close = raw.iloc[:, 0]
-
-    series = close.squeeze().dropna()
-    series.index = pd.to_datetime(series.index)
-    series.name = meta["name"]
-    return series
+def benchmark_for_category(category: str) -> str:
+    """
+    Pick the most appropriate benchmark alias for an AMFI scheme_category string
+    (e.g. 'Equity Scheme - Large Cap Fund' -> 'nifty100').
+    """
+    c = (category or "").lower()
+    if "large & mid" in c or "largemid" in c:
+        return "nifty_largemidcap250"
+    if "mid cap" in c:
+        return "nifty_midcap150"
+    if "small cap" in c:
+        return "nifty_smallcap250"
+    if "large cap" in c:
+        return "nifty100"
+    if "flexi" in c or "multi cap" in c or "elss" in c:
+        return "nifty500"
+    if "value" in c or "contra" in c:
+        return "nifty500"
+    if "sector" in c or "thematic" in c:
+        return "nifty500"
+    if "debt" in c:
+        return "nifty50"  # debt is compared on a relative basis; caller may override
+    return "nifty50"

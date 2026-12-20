@@ -15,6 +15,37 @@ def is_scheme_code(query: str) -> bool:
     return query.strip().isdigit()
 
 
+import re as _re
+
+_PLAN_WORDS = r"(?i)\b(direct|regular|plan|growth|idcw|dividend|payout|option)\b"
+
+
+def strip_plan_words(name: str) -> str:
+    """Remove plan/option words so a scheme name can be re-searched for its twin."""
+    return _re.sub(_PLAN_WORDS, " ", str(name)).strip()
+
+
+def resolve_code_plan(code: str, plan: str) -> str:
+    """
+    Return a scheme code for the requested `plan` ('direct'/'regular') closest to
+    `code`. If `code` is already that plan, it is returned; otherwise the sibling
+    plan is found by searching the scheme's base name.
+    """
+    meta = _fetch.fetch_meta(code)
+    name = (meta or {}).get("scheme_name", "").lower()
+    if plan in name:
+        return str(code)
+    base = strip_plan_words(name)
+    if not base:
+        return str(code)
+    cands = _fetch.search_schemes(base, max_results=30)
+    for c in cands:
+        nm = c["schemeName"].lower()
+        if plan in nm and "growth" in nm and "idcw" not in nm and "dividend" not in nm:
+            return str(c["schemeCode"])
+    return str(code)
+
+
 def search(query: str, max_results: int = 20) -> List[SchemeInfo]:
     """
     Search for mutual fund schemes by name or keyword.
@@ -93,7 +124,11 @@ def resolve(
             candidates = plan_filtered
 
     if prefer:
-        pref_filtered = [r for r in candidates if prefer.lower() in r["schemeName"].lower()]
+        pref_tokens = prefer.lower().split()
+        pref_filtered = [
+            r for r in candidates
+            if all(tok in r["schemeName"].lower() for tok in pref_tokens)
+        ]
         if pref_filtered:
             candidates = pref_filtered
 

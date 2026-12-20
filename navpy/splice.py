@@ -11,8 +11,6 @@ import pandas as pd
 from . import fetch as _fetch
 from . import clean as _clean
 
-SPLICE_DATE = pd.Timestamp("2013-01-01")
-
 
 def _load_and_clean(scheme_code: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch raw NAV for a code and return a cleaned DataFrame."""
@@ -42,8 +40,9 @@ def splice(
     """
     Build a Plan A spliced NAV series.
 
-    Uses Regular plan pre-Jan 2013, Direct plan from Jan 2013 onward.
-    Scales Regular at the splice point to eliminate discontinuity.
+    Uses Regular plan before the Direct plan's first available NAV, and Direct
+    plan from that date onward. Scales Regular at the splice point to eliminate
+    discontinuity.
 
     Returns
     -------
@@ -61,8 +60,10 @@ def splice(
     if dir_df.empty:
         return reg_df.copy(), "regular"
 
-    reg_pre = reg_df[reg_df["date"] < SPLICE_DATE].copy()
-    dir_post = dir_df[dir_df["date"] >= SPLICE_DATE].copy()
+    # Switch at the Direct plan's actual first available date (not a hardcoded year).
+    dir_first = dir_df["date"].min()
+    reg_pre = reg_df[reg_df["date"] < dir_first].copy()
+    dir_post = dir_df[dir_df["date"] >= dir_first].copy()
 
     if reg_pre.empty:
         return dir_post.copy(), "direct"
@@ -70,8 +71,7 @@ def splice(
     if dir_post.empty:
         return reg_pre.copy(), "regular"
 
-    dir_first_date = dir_post["date"].iloc[0]
-    reg_at_splice = reg_df[reg_df["date"] <= dir_first_date]["nav"]
+    reg_at_splice = reg_df[reg_df["date"] <= dir_first]["nav"]
 
     if not reg_at_splice.empty and dir_post["nav"].iloc[0] > 0:
         scale = dir_post["nav"].iloc[0] / reg_at_splice.iloc[-1]

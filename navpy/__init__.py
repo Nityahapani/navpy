@@ -45,7 +45,21 @@ from .core import get
 from .search import search
 from .compare import compare
 from .models import NAVResult, SchemeInfo
-from .benchmarks import get_benchmark, list_benchmarks, BENCHMARKS
+from .benchmarks import get_benchmark, list_benchmarks, BENCHMARKS, benchmark_for_category
+from .rf import rf_on, rf_series, source as rf_source
+from .managers import (
+    search_managers,
+    list_managers,
+    get_manager,
+    Manager,
+    Tenure,
+)
+from .manager_engine import (
+    manager_scorecard,
+    screen,
+    ManagerScorecard,
+    TenureMetrics,
+)
 from .exceptions import (
     NavpyError,
     SchemeNotFoundError,
@@ -57,7 +71,7 @@ from .exceptions import (
 from . import cache
 from . import analytics
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __author__ = "navpy"
 __all__ = [
     "get",
@@ -68,6 +82,19 @@ __all__ = [
     "get_benchmark",
     "list_benchmarks",
     "BENCHMARKS",
+    "benchmark_for_category",
+    "rf_on",
+    "rf_series",
+    "rf_source",
+    "search_managers",
+    "list_managers",
+    "get_manager",
+    "Manager",
+    "Tenure",
+    "manager_scorecard",
+    "screen",
+    "ManagerScorecard",
+    "TenureMetrics",
     "cache",
     "analytics",
     "NavpyError",
